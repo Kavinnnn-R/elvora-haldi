@@ -1,0 +1,356 @@
+
+:root {
+  --admin-yellow: #F5C928;
+  --admin-cream: #FFFDF5;
+  --admin-brown: #70451F;
+  --admin-muted: #89765F;
+  --admin-border: #E9DFC8;
+}
+
+.admin-login-page,
+.admin-page {
+  min-height: 100vh;
+  background: var(--admin-cream);
+  color: var(--admin-brown);
+  font-family: Inter, Arial, sans-serif;
+}
+
+.admin-login-page {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.admin-login-card {
+  width: min(100%, 410px);
+  padding: 38px;
+  border: 1px solid var(--admin-border);
+  border-radius: 24px;
+  background: white;
+  box-shadow: 0 18px 60px rgba(80, 55, 20, .08);
+}
+
+.admin-logo {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
+  background: var(--admin-yellow);
+  color: var(--admin-brown);
+  font-size: 30px;
+  font-weight: 900;
+}
+
+.admin-eyebrow {
+  margin: 20px 0 8px;
+  color: #A77A20;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .18em;
+}
+
+.admin-login-card h1,
+.admin-header h1 {
+  margin: 0;
+  font-size: clamp(25px, 4vw, 34px);
+}
+
+.admin-muted {
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.admin-login-card label,
+.admin-price-form label,
+.admin-person-editor label {
+  display: grid;
+  gap: 7px;
+  color: var(--admin-brown);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.admin-login-card input,
+.admin-price-form input,
+.admin-person-editor input {
+  width: 100%;
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  background: #FFFEFA;
+  color: #382614;
+  font: inherit;
+  outline: none;
+}
+
+.admin-login-card input:focus,
+.admin-price-form input:focus,
+.admin-person-editor input:focus {
+  border-color: #C79A2A;
+  box-shadow: 0 0 0 3px rgba(245, 201, 40, .16);
+}
+
+.admin-primary,
+.admin-secondary,
+.admin-logout,
+.admin-remove {
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 17px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.admin-primary {
+  background: var(--admin-yellow);
+  color: var(--admin-brown);
+}
+
+.admin-login-card .admin-primary {
+  width: 100%;
+  margin-top: 18px;
+}
+
+.admin-primary:disabled,
+.admin-secondary:disabled,
+.admin-remove:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.admin-secondary {
+  background: #F7F0DD;
+  color: var(--admin-brown);
+}
+
+.admin-logout,
+.admin-remove {
+  background: #FCE9E4;
+  color: #8B3424;
+}
+
+.admin-error {
+  color: #B42318;
+  font-size: 13px;
+}
+
+.admin-loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: var(--admin-cream);
+  color: var(--admin-brown);
+}
+
+.admin-page {
+  padding: clamp(18px, 4vw, 48px);
+}
+
+.admin-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  max-width: 1250px;
+  margin: 0 auto 28px;
+}
+
+.admin-header .admin-eyebrow {
+  margin-top: 0;
+}
+
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 1250px;
+  margin: 0 auto 20px;
+}
+
+.admin-stats article,
+.admin-panel {
+  padding: 22px;
+  border: 1px solid var(--admin-border);
+  border-radius: 17px;
+  background: white;
+}
+
+.admin-stats article {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-stats article span {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.admin-stats article strong {
+  font-size: clamp(22px, 3vw, 30px);
+  overflow-wrap: anywhere;
+}
+
+.admin-panel {
+  max-width: 1250px;
+  margin: 0 auto 20px;
+}
+
+.admin-panel h2 {
+  margin: 0 0 7px;
+  font-size: 21px;
+}
+
+.admin-price-form {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  max-width: 600px;
+  margin: 20px 0;
+}
+
+.admin-price-form label {
+  flex: 1;
+}
+
+.admin-message {
+  max-width: 1250px;
+  margin: 0 auto 18px;
+  padding: 13px 16px;
+  border: 1px solid #E7D49B;
+  border-radius: 10px;
+  background: #FFF5D5;
+  color: var(--admin-brown);
+  font-size: 13px;
+}
+
+.admin-section-heading,
+.admin-registration-top,
+.admin-registration-meta,
+.admin-editor-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-registration {
+  padding: 18px 0;
+  border-top: 1px solid var(--admin-border);
+}
+
+.admin-registration-top strong {
+  display: block;
+}
+
+.admin-registration-top span,
+.admin-attendee-list span {
+  display: block;
+  margin-top: 5px;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.admin-registration-meta {
+  justify-content: flex-start;
+  margin: 12px 0;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.admin-status {
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #F7F0DD;
+  color: var(--admin-brown);
+}
+
+.admin-status.paid {
+  background: #E4F5E9;
+  color: #176B37;
+}
+
+.admin-status.failed {
+  background: #FCE9E4;
+  color: #8B3424;
+}
+
+.admin-attendee-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 15px 0;
+}
+
+.admin-attendee-list > div {
+  padding: 12px;
+  border-radius: 10px;
+  background: #FFFCF3;
+}
+
+.admin-editor {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--admin-border);
+  border-radius: 13px;
+  background: #FFFCF3;
+}
+
+.admin-editor h3 {
+  margin-top: 0;
+}
+
+.admin-person-editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--admin-border);
+}
+
+.admin-person-editor .admin-remove {
+  justify-self: start;
+}
+
+.admin-total {
+  font-size: 19px;
+  font-weight: 900;
+}
+
+.admin-editor-actions {
+  justify-content: flex-start;
+}
+
+@media (max-width: 800px) {
+  .admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-price-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 520px) {
+  .admin-login-card {
+    padding: 25px;
+  }
+
+  .admin-attendee-list,
+  .admin-person-editor {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-page {
+    padding: 14px;
+  }
+
+  .admin-stats article,
+  .admin-panel {
+    padding: 15px;
+  }
+}
