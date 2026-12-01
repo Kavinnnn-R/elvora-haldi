@@ -10,8 +10,15 @@ import jwt from 'jsonwebtoken';
 
 import { supabase } from './supabase.js';
 import { requireAdmin } from './middleware/adminAuth.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const app = express();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Serve images and other static files from the public folder
+app.use(express.static(path.resolve(__dirname, '../public')));
 
 app.use(helmet());
 
