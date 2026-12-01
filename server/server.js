@@ -12,10 +12,22 @@ import { supabase } from './supabase.js';
 import { requireAdmin } from './middleware/adminAuth.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+
+const publicPath = path.resolve(__dirname, '../public');
+
+console.log('SERVER DIRECTORY:', __dirname);
+console.log('PUBLIC DIRECTORY:', publicPath);
+console.log('PUBLIC FOLDER EXISTS:', fs.existsSync(publicPath));
+console.log(
+  'IMAGE EXISTS:',
+  fs.existsSync(path.join(publicPath, 'assets/gallery/dj-music.jpg'))
+);
 
 // Serve images and other static files from the public folder
 app.use(express.static(path.resolve(__dirname, '../public')));
