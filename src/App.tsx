@@ -390,35 +390,13 @@ export default function App() {
 
           <div className="hero-video-col">
             <figure className="film-frame">
-              <video
-                ref={videoRef}
-                className="hero-film"
-                src="/video/elvora-intro.mp4"
-                poster="/assets/haldi-celebration.png"
-                autoPlay
-                muted={videoMuted}
-                loop
-                playsInline
-                preload="metadata"
-                aria-label="ELVORA resort celebration film"
-                onError={() => setVideoError(true)}
-              />
-              {videoError && (
-                <div className="film-missing">
-                  <Icon name="camera" size={30} />
-                  <b>Add your resort film</b>
-                  <small>Place an MP4 at<br />public/video/elvora-intro.mp4</small>
-                </div>
-              )}
-              <figcaption>
-                <span className="film-tag"><i /> ELVORA · RESORT CELEBRATION</span>
-                {!videoError && (
-                  <button type="button" className="sound-toggle" onClick={toggleAudio} aria-pressed={!videoMuted} aria-label={videoMuted ? 'Turn sound on' : 'Mute sound'}>
-                    <Icon name={videoMuted ? 'volumeOff' : 'volume'} size={17} />
-                    <span>{videoMuted ? 'SOUND OFF' : 'SOUND ON'}</span>
-                  </button>
-                )}
-              </figcaption>
+              <img 
+  className="hero-film"
+  src="/assets/gallery/haldi-friends-hero.jpg"
+  alt="Friends enjoying the ELVORA Haldi celebration"
+/>
+              
+              
             </figure>
           </div>
 

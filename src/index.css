@@ -184,11 +184,17 @@ footer{background:#FFE89A;padding:70px 7vw 35px;text-align:center}.footer-brand{
 .hero { grid-template-columns: 52% 48%; background: linear-gradient(118deg, #FFFDF5 0 52%, #FFE89A 52%); }
 .hero-video-col { position: relative; z-index: 3; align-self: center; padding: 118px 2.5vw 70px 6vw; }
 .film-frame {
-  position: relative; margin: 0; width: 100%; max-width: 780px; aspect-ratio: 16 / 11; border-radius: 34px; overflow: hidden; background: var(--soft-yellow);
+  position: relative; margin: 0; width: 100%; max-width: 780px;aspect-ratio: 1 / 1;; border-radius: 34px; overflow: hidden; background: var(--soft-yellow);
   box-shadow: 0 40px 90px rgba(223,167,45,.28), 0 0 0 8px rgba(255,253,245,.9), 0 0 0 9px rgba(223,167,45,.4);
 }
 .film-frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(245,201,40,.1), transparent 35%, rgba(112,69,31,.42)); }
-.hero-film { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hero-film {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #fff8e8;
+}
 .film-frame figcaption { position: absolute; z-index: 3; left: 20px; right: 20px; bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .film-tag { display: flex; align-items: center; gap: 9px; color: var(--warm-white); font-size: 9px; font-weight: 700; letter-spacing: .18em; text-shadow: 0 1px 8px rgba(112,69,31,.65); }
 .film-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 5px rgba(245,201,40,.3); animation: pulse 1.4s infinite; }
