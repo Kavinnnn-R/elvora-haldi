@@ -1,9 +1,16 @@
-import { hostArmLeft, hostArmRight, hostBody } from './hostRig'
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode
+} from 'react'
 
 /* ------------------------------------------------------------------ */
-/*  Event constants — single source of truth so every section agrees   */
+/* Event constants                                                     */
 /* ------------------------------------------------------------------ */
+
 const EVENT = {
   name: 'ELVORA – Haldi & Ethnic Day',
   dates: 'December 19',
@@ -12,26 +19,154 @@ const EVENT = {
   price: 1499,
   priceLabel: '₹1,499 / Person',
 }
+
+const API_BASE_URL = 'http://localhost:5000'
+
 const MAPS_URL = 'https://www.google.com/maps/place/wild+woods+resort+anaikatti/data=!4m2!3m1!1s0x3ba88f06660a450f:0x2252b9c2f243fa36?sa=X&ved=1t:242&ictx=111'
+
 const CONTACT = {
   instagram: 'https://www.instagram.com/elvora_eventss/?hl=en',
   instagramHandle: '@elvora_eventss',
-  phone: '+91 90035 75414',          // used for tap-to-call (no spaces)
-  phoneLabel: '+91 90035 75414',   // what visitors see
-  whatsapp: '91 90035 75414',        // country code + number, no + or spaces
+  phone: '+91 90035 75414',
+  phoneLabel: '+91 90035 75414',
+  whatsapp: '91 90035 75414',
   email: 'elevateevrymoments@gmail.com',
 }
+
 const RESORT_VIDEO = '/video/wild-woods-resort.mp4'
 const RESORT_POSTER = '/assets/resort/wild-woods-poster.jpg'
 const MAPS_EMBED = 'https://www.google.com/maps?q=Wild+Woods+Resort+Anaikatti&output=embed'
+
 const formatINR = (n: number) => '₹' + n.toLocaleString('en-IN')
 
+type CustomerTicket = {
+  attendeeId: string
+  fullName: string
+  ticketCode: string
+  qrDataUrl: string
+  registrationCode: string
+  eventName: string
+}
+
+async function downloadEPass(ticket: CustomerTicket) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1000
+  canvas.height = 1400
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Unable to create the E-Pass image.')
+
+  ctx.fillStyle = '#fffaf0'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.strokeStyle = '#d9a928'
+  ctx.lineWidth = 12
+  ctx.strokeRect(28, 28, 944, 1344)
+  ctx.fillStyle = '#f5e4a8'
+  ctx.fillRect(40, 40, 920, 270)
+
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#5c4210'
+  ctx.font = 'bold 42px Georgia'
+  ctx.fillText('ELVORA', 500, 115)
+  ctx.font = 'bold 31px Arial'
+  ctx.fillText('HALDI & ETHNIC DAY', 500, 180)
+  ctx.font = '24px Arial'
+  ctx.fillText('YOUR OFFICIAL ENTRY PASS', 500, 235)
+
+  ctx.fillStyle = '#302817'
+  ctx.font = 'bold 28px Arial'
+  ctx.fillText('PARTICIPANT', 500, 390)
+  ctx.font = 'bold 48px Arial'
+  const name = ticket.fullName || 'Guest'
+  ctx.fillText(name.length > 25 ? `${name.slice(0, 23)}…` : name, 500, 455)
+
+  ctx.font = '26px Arial'
+  ctx.fillStyle = '#6a5b3e'
+  ctx.fillText('DECEMBER 19  ·  9:00 AM – 4:00 PM', 500, 535)
+  ctx.fillText('WILD WOODS RESORT · ANAIKATTI', 500, 585)
+
+  const qr = new Image()
+  qr.src = ticket.qrDataUrl
+  await new Promise<void>((resolve, reject) => {
+    qr.onload = () => resolve()
+    qr.onerror = () => reject(new Error('Unable to load the ticket QR code.'))
+  })
+
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(300, 650, 400, 400)
+  ctx.drawImage(qr, 320, 670, 360, 360)
+
+  ctx.fillStyle = '#302817'
+  ctx.font = 'bold 26px Arial'
+  ctx.fillText(`TICKET CODE: ${ticket.ticketCode}`, 500, 1125)
+  ctx.font = '24px Arial'
+  ctx.fillText(`BOOKING ID: ${ticket.registrationCode}`, 500, 1180)
+  ctx.font = '20px Arial'
+  ctx.fillStyle = '#6a5b3e'
+  ctx.fillText('Present this QR code at the event entrance.', 500, 1260)
+  ctx.fillText('One pass is valid for one registered participant.', 500, 1300)
+
+  const link = document.createElement('a')
+  link.download = `ELVORA-Epass-${ticket.ticketCode}.png`
+  link.href = canvas.toDataURL('image/png')
+  link.click()
+}
+
+type RazorpayResponse = {
+  razorpay_payment_id: string
+  razorpay_order_id: string
+  razorpay_signature: string
+}
+
+type RazorpayOptions = {
+  key: string
+  amount: number
+  currency: string
+  name: string
+  description: string
+  order_id: string
+  handler: (response: RazorpayResponse) => void
+  modal?: {
+    ondismiss?: () => void
+  }
+  theme?: {
+    color: string
+  }
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayOptions) => {
+      open: () => void
+    }
+  }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true)
+      return
+    }
+
+    const script = document.createElement('script')
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+
+    script.onload = () => resolve(true)
+    script.onerror = () => resolve(false)
+
+    document.body.appendChild(script)
+  })
+}
+
 /* ------------------------------------------------------------------ */
-/*  Icons                                                              */
+/* Icons                                                               */
 /* ------------------------------------------------------------------ */
+
 type IconName =
-  | 'arrow' | 'calendar' | 'camera' | 'check' | 'clock' | 'close' | 'dress' | 'leaf' | 'map'
-  | 'menu' | 'replay' | 'music' | 'sparkle' | 'ticket' | 'users' | 'water' | 'volume' | 'volumeOff' | 'info'
+  | 'arrow' | 'calendar' | 'camera' | 'check' | 'clock' | 'close'
+  | 'dress' | 'leaf' | 'map' | 'menu' | 'replay' | 'music'
+  | 'sparkle' | 'ticket' | 'users' | 'water' | 'volume'
+  | 'volumeOff' | 'info'
 
 const paths: Record<IconName, ReactNode> = {
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
@@ -57,44 +192,108 @@ const paths: Record<IconName, ReactNode> = {
 
 function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       {paths[name]}
     </svg>
   )
 }
 
 /* ------------------------------------------------------------------ */
-/*  Photo — real image, or a clearly-labelled placeholder if the file   */
-/*  has not been added yet (so nothing ever shows a broken-image icon)  */
+/* Photo component                                                     */
 /* ------------------------------------------------------------------ */
-function Photo({ src, alt, label, className, style }: { src: string; alt: string; label: string; className?: string; style?: CSSProperties }) {
+
+function Photo({
+  src,
+  alt,
+    label,
+  className,
+  style
+}: {
+  src: string
+  alt: string
+  label: string
+  className?: string
+  style?: CSSProperties
+}) {
   const [failed, setFailed] = useState(false)
+
   useEffect(() => setFailed(false), [src])
+
   if (failed) {
     return (
-      <div className={`photo-placeholder ${className ?? ''}`} role="img" aria-label={`Image placeholder: ${label}`}>
+      <div
+        className={`photo-placeholder ${className ?? ''}`}
+        role="img"
+        aria-label={`Image placeholder: ${label}`}
+      >
         <Icon name="camera" size={30} />
         <b>{label}</b>
         <small>Add image file:<br />public{src}</small>
       </div>
     )
   }
-  return <img className={className} src={src} alt={alt} style={style} loading="lazy" onError={() => setFailed(true)} />
+
+  return (
+    <img
+      className={className}
+      src={src}
+      alt={alt}
+      style={style}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  )
 }
 
 /* ------------------------------------------------------------------ */
-/*  Content                                                            */
+/* Content                                                             */
 /* ------------------------------------------------------------------ */
-const navItems: { label: string; phase?: PhaseId }[] = [
-  { label: 'Story', phase: 'story' }, { label: 'Experience' }, { label: 'Resort', phase: 'resort' },
-  { label: 'Dress Code', phase: 'dress' }, { label: 'Venue', phase: 'location' }, { label: 'Gallery' },
+
+const navItems = [
+  { label: 'Story', target: '#story' },
+  { label: 'Experience', target: '#experience' },
+  { label: 'Resort', target: '#resort' },
+  { label: 'Dress Code', target: '#dress-code' },
+  { label: 'Venue', target: '#venue' },
+  { label: 'Gallery', target: '#gallery' },
+  { label: 'Tickets', target: '#tickets' }
 ]
 
 const activities = [
-  { icon: 'leaf' as IconName, number: '01', title: 'Haldi Bloom', text: 'A playful turmeric ritual framed by petals, laughter and sun-washed traditions.' },
-  { icon: 'music' as IconName, number: '02', title: 'Dhol & Dance', text: 'Folk rhythms meet contemporary beats on a dance floor that never stands still.' },
-  { icon: 'camera' as IconName, number: '03', title: 'Portrait Atelier', text: 'Cinematic frames, flower walls and editorial portraits in your finest ethnic look.' },
-  { icon: 'users' as IconName, number: '04', title: 'Culture Circle', text: 'Meet, mingle and celebrate the many beautiful traditions that bring us together.' },
+  {
+    icon: 'leaf' as IconName,
+    number: '01',
+    title: 'Haldi Bloom',
+    text: 'A playful turmeric ritual framed by petals, laughter and sun-washed traditions.'
+  },
+  {
+    icon: 'music' as IconName,
+    number: '02',
+    title: 'Dhol & Dance',
+    text: 'Folk rhythms meet contemporary beats on a dance floor that never stands still.'
+  },
+  {
+    icon: 'camera' as IconName,
+    number: '03',
+    title: 'Portrait Atelier',
+    text: 'Cinematic frames, flower walls and editorial portraits in your finest ethnic look.'
+  },
+  {
+    icon: 'users' as IconName,
+    number: '04',
+    title: 'Culture Circle',
+    text: 'Meet, mingle and celebrate the many beautiful traditions that bring us together.'
+  },
 ]
 
 const gallery = [
@@ -109,188 +308,40 @@ const gallery = [
 ]
 
 /* ------------------------------------------------------------------ */
-/*  Voiced event host — the character talks (audio) and gestures.      */
-/*  There is no text conversation UI of any kind.                      */
+/* Resort video                                                        */
 /* ------------------------------------------------------------------ */
-type PhaseId = 'story' | 'resort' | 'activities' | 'registration' | 'location' | 'dress' | 'info'
 
-interface Phase {
-  id: PhaseId
-  label: string
-  blurb: string
-  icon: IconName
-  target: string
-  props: IconName[]
-  /** What the host says. Pre-recorded file (if you add one): public/audio/<id>.mp3 — otherwise the browser voice reads this. */
-  script: string
-}
-
-const phases: Phase[] = [
-  { id: 'story', label: 'Story · The Vibe', blurb: 'The atmosphere of the day', icon: 'sparkle', target: '#story', props: ['sparkle', 'leaf'],
-    script: 'Vanakkam! Welcome to ELVORA! Get ready for a day filled with Haldi, happiness and unforgettable memories!' },
-  { id: 'resort', label: 'Resort', blurb: 'Wild Woods, Anaikatti', icon: 'leaf', target: '#resort', props: ['leaf', 'sparkle'],
-    script: 'Welcome to Wild Woods Resort, Anaikatti! Surrounded by greenery, it is the perfect place for our Haldi celebration!' },
-  { id: 'activities', label: 'Activities', blurb: 'Haldi, water guns, music & dance', icon: 'music', target: '#activities', props: ['water', 'music', 'sparkle'],
-    script: 'Ready for some fun? Enjoy water gun games, music, dance and exciting resort activities!' },
-  { id: 'registration', label: 'Registration', blurb: 'Tickets & pricing', icon: 'ticket', target: '#tickets', props: ['ticket', 'sparkle'],
-    script: 'Your celebration starts here! Grab your ticket for rupees one thousand four hundred and ninety-nine per person!' },
-  { id: 'location', label: 'Location', blurb: 'Venue & directions', icon: 'map', target: '#venue', props: ['map', 'sparkle'],
-    script: 'Get ready to celebrate with us! Check out our venue details and directions.' },
-  { id: 'dress', label: 'Dress Code', blurb: 'What to wear', icon: 'dress', target: '#dress-code', props: ['sparkle', 'dress'],
-    script: 'Bring your traditional style! Men, wear your kurta and veshti. Women, get ready in your beautiful lehanga!' },
-  { id: 'info', label: 'Event Info', blurb: 'Dates, timing & price', icon: 'calendar', target: '#top', props: ['calendar', 'clock'],
-    script: 'See you on December 19, from 9 AM to 4 PM!' },
-]
-
-function pointTo(selector: string) {
-  const el = document.querySelector<HTMLElement>(selector)
-  if (!el) return
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  el.classList.remove('spotlight')
-  void el.offsetWidth
-  el.classList.add('spotlight')
-  window.setTimeout(() => el.classList.remove('spotlight'), 2600)
-}
-
-function pickVoice(): SpeechSynthesisVoice | undefined {
-  const voices = window.speechSynthesis.getVoices()
-  const indian = voices.filter((v) => /^en[-_]IN/i.test(v.lang))
-  return (
-    indian.find((v) => /prabhat|ravi|rishi|hemant|\bmale\b/i.test(v.name) && !/female/i.test(v.name)) ??
-    indian[0] ??
-    voices.find((v) => /^en/i.test(v.lang))
-  )
-}
-
-/**
- * Plays the narration for a phase. One voice at a time: starting a new line always stops the previous one.
- * 1) Tries public/audio/<phase>.mp3   2) falls back to the browser's speech synthesis (prefers an en-IN voice).
- * `speaking` is true only while a voice is actually playing (or, if muted/unsupported, for the estimated duration).
- */
-function useNarrator() {
-  const [speaking, setSpeaking] = useState(false)
-  const [muted, setMuted] = useState(false)
-  const mutedRef = useRef(false)
-  const token = useRef(0)
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-  const timer = useRef<number | undefined>(undefined)
-  const missing = useRef<Set<string>>(new Set())
-
-  const stop = useCallback(() => {
-    token.current += 1
-    audioRef.current?.pause()
-    audioRef.current = null
-    window.clearTimeout(timer.current)
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-    setSpeaking(false)
-  }, [])
-
-  const speak = useCallback((id: PhaseId) => {
-    stop()
-    const tok = token.current
-    const phase = phases.find((p) => p.id === id)
-    if (!phase) return
-    const estimate = Math.max(3500, phase.script.length * 68)
-    const animateOnly = () => {
-      setSpeaking(true)
-      window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => { if (tok === token.current) setSpeaking(false) }, estimate)
-    }
-    if (mutedRef.current) { animateOnly(); return }
-
-    const synth = () => {
-      if (tok !== token.current) return
-      if (!('speechSynthesis' in window)) { animateOnly(); return }
-      const u = new SpeechSynthesisUtterance(phase.script)
-      const v = pickVoice()
-      if (v) { u.voice = v; u.lang = v.lang } else u.lang = 'en-IN'
-      u.rate = 1.03
-      u.pitch = 1.05
-      u.onstart = () => { if (tok === token.current) { window.clearTimeout(timer.current); setSpeaking(true) } }
-      u.onend = () => { if (tok === token.current) setSpeaking(false) }
-      u.onerror = () => { if (tok === token.current) setSpeaking(false) }
-      window.speechSynthesis.speak(u)
-      // If the browser never starts speaking (no voices / blocked), still perform the gesture, then go idle.
-      timer.current = window.setTimeout(() => { if (tok === token.current && !window.speechSynthesis.speaking) animateOnly() }, 1500)
-    }
-
-    if (missing.current.has(id)) { synth(); return }
-    const audio = new Audio(`/audio/${id}.mp3`)
-    audioRef.current = audio
-    let settled = false
-    const fail = () => {
-      if (settled || tok !== token.current) return
-      settled = true
-      missing.current.add(id)
-      audioRef.current = null
-      synth()
-    }
-    audio.addEventListener('error', fail)
-    audio.addEventListener('playing', () => { if (tok === token.current) { settled = true; setSpeaking(true) } })
-    audio.addEventListener('ended', () => { if (tok === token.current) setSpeaking(false) })
-    audio.play().catch(fail)
-  }, [stop])
-
-  const toggleMute = useCallback(() => {
-    mutedRef.current = !mutedRef.current
-    if (mutedRef.current) stop()
-    setMuted(mutedRef.current)
-  }, [stop])
-
-  useEffect(() => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.getVoices()
-      window.speechSynthesis.onvoiceschanged = () => undefined
-    }
-    return () => stop()
-  }, [stop])
-
-  return { speaking, muted, speak, toggleMute }
-}
-
-function Guide({ phaseId, speaking, muted, onToggleMute, onReplay }: { phaseId: PhaseId; speaking: boolean; muted: boolean; onToggleMute: () => void; onReplay: () => void }) {
-  const phase = phases.find((p) => p.id === phaseId) ?? phases[0]
-  return (
-    <aside className={`guide pose-${phase.id} ${speaking ? 'is-speaking' : 'is-idle'}`} aria-label="ELVORA event host">
-      <div className="host-props" aria-hidden="true">
-        {phase.props.map((n, i) => <span key={`${phase.id}-${n}-${i}`} className={`prop prop-${i + 1}`}><Icon name={n} size={18} /></span>)}
-        <span className="spray"><i /><i /><i /><i /></span>
-      </div>
-      <div className="host">
-        <div className="host-body">
-          <img className="rig rig-body" src={hostBody} alt="ELVORA host in a yellow kurta, cream dhoti and angavastram" draggable={false} />
-          <img className="rig rig-arm-l" src={hostArmLeft} alt="" draggable={false} />
-          <img className="rig rig-arm-r" src={hostArmRight} alt="" draggable={false} />
-          <i className="cheek cheek-l" /><i className="cheek cheek-r" />
-          <i className="mouth" />
-        </div>
-      </div>
-      <div className="guide-controls">
-        <button type="button" onClick={onToggleMute} aria-pressed={muted} aria-label={muted ? 'Unmute host voice' : 'Mute host voice'} title={muted ? 'Unmute voice' : 'Mute voice'}>
-          <Icon name={muted ? 'volumeOff' : 'volume'} size={16} />
-        </button>
-        <button type="button" onClick={onReplay} aria-label="Replay host voice" title="Replay voice"><Icon name="replay" size={16} /></button>
-      </div>
-    </aside>
-  )
-}
-/* Resort walkthrough video: plays muted while visible, pauses when scrolled away; native controls allow sound. */
 function ResortVideo() {
   const ref = useRef<HTMLVideoElement>(null)
   const [failed, setFailed] = useState(false)
+
   useEffect(() => {
     const v = ref.current
     if (!v || !('IntersectionObserver' in window)) return
+
     const io = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) void v.play().catch(() => undefined)
       else v.pause()
     }, { threshold: 0.35 })
+
     io.observe(v)
     return () => io.disconnect()
   }, [])
+
   return (
     <div className="resort-video">
-      <video ref={ref} src={RESORT_VIDEO} poster={RESORT_POSTER} muted loop playsInline controls preload="metadata" aria-label="Wild Woods Resort, Anaikatti — resort walkthrough" onError={() => setFailed(true)} />
+      <video
+        ref={ref}
+        src={RESORT_VIDEO}
+        poster={RESORT_POSTER}
+        muted
+        loop
+        playsInline
+        controls
+        preload="metadata"
+        aria-label="Wild Woods Resort, Anaikatti — resort walkthrough"
+        onError={() => setFailed(true)}
+      />
       {failed && (
         <div className="film-missing">
           <b>Add the resort video</b>
@@ -300,337 +351,910 @@ function ResortVideo() {
     </div>
   )
 }
+
 /* ------------------------------------------------------------------ */
-/*  App                                                                */
+/* App component                                                       */
 /* ------------------------------------------------------------------ */
+
 export default function App() {
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const [videoMuted, setVideoMuted] = useState(true)
-  const [videoError, setVideoError] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [galleryOpen, setGalleryOpen] = useState<number | null>(null)
+
+  const [attendees, setAttendees] = useState([
+    {
+      full_name: '',
+      phone: '',
+      email: '',
+      age: ''
+    }
+  ])
+
   const [quantity, setQuantity] = useState(1)
-  const [registered, setRegistered] = useState(false)
-  const [name, setName] = useState('')
-  const [phase, setPhase] = useState<PhaseId>('story')
-  const narrator = useNarrator()
-  const spoke = useRef(false)
+  const [registrationLoading, setRegistrationLoading] = useState(false)
+  const [registrationError, setRegistrationError] = useState('')
+  const [registrationSuccess, setRegistrationSuccess] = useState('')
+  const [customerTickets, setCustomerTickets] = useState<CustomerTicket[]>([])
 
   useEffect(() => {
     document.body.style.overflow = galleryOpen !== null ? 'hidden' : ''
-    return () => { document.body.style.overflow = '' }
+    return () => {
+      document.body.style.overflow = ''
+    }
   }, [galleryOpen])
 
   useEffect(() => {
     if (galleryOpen === null) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setGalleryOpen(null) }
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setGalleryOpen(null)
+    }
+
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [galleryOpen])
 
-  /** Select a phase: the host speaks + gestures; optionally scrolls to / highlights the matching section. */
-  const go = (id: PhaseId, opts: { scroll?: boolean } = {}) => {
-    spoke.current = true
-    setPhase(id)
-    narrator.speak(id)
-    if (opts.scroll) pointTo(phases.find((p) => p.id === id)!.target)
-  }
-  /** Section was clicked/touched — only react when it is a different phase than the current one. */
-  const enter = (id: PhaseId) => { if (id !== phase) go(id) }
 
-  // Browsers block audio until the visitor interacts — greet after the very first interaction.
-  const { speak } = narrator
-  useEffect(() => {
-    const first = () => {
-      window.removeEventListener('pointerdown', first, true)
-      window.removeEventListener('keydown', first, true)
-      window.setTimeout(() => { if (!spoke.current) { spoke.current = true; speak('story') } }, 450)
+const submitRegistration = async (e: FormEvent) => {
+  e.preventDefault()
+
+  setRegistrationError('')
+  setRegistrationSuccess('')
+  setCustomerTickets([])
+
+  if (attendees.length < 1 || attendees.length > 4) {
+    setRegistrationError('Please select between 1 and 4 participants.')
+    return
+  }
+
+  if (attendees.some(person => !person.full_name.trim())) {
+    setRegistrationError('Please enter the name of every participant.')
+    return
+  }
+
+  setRegistrationLoading(true)
+
+  try {
+    // STEP 1: Save registration in Supabase through backend
+    const registrationResponse = await fetch(
+      `${API_BASE_URL}/api/registrations`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ attendees })
+      }
+    )
+
+    const registrationResult = await registrationResponse.json()
+
+    if (!registrationResponse.ok || !registrationResult.success) {
+      throw new Error(
+        registrationResult.message || 'Registration failed.'
+      )
     }
-    window.addEventListener('pointerdown', first, true)
-    window.addEventListener('keydown', first, true)
-    return () => { window.removeEventListener('pointerdown', first, true); window.removeEventListener('keydown', first, true) }
-  }, [speak])
 
-  const toggleAudio = () => {
-    const next = !videoMuted
-    setVideoMuted(next)
-    const v = videoRef.current
-    if (v) {
-      v.muted = next
-      if (!next) void v.play().catch(() => undefined)
+    const registration = registrationResult.registration
+        // STEP 2: Create Razorpay order through backend
+    const orderResponse = await fetch(
+      `${API_BASE_URL}/api/payments/create-order`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          registrationId: registration.id
+        })
+      }
+    )
+
+    const orderResult = await orderResponse.json()
+
+    if (!orderResponse.ok || !orderResult.success) {
+      throw new Error(
+        orderResult.message || 'Unable to create payment order.'
+      )
     }
-  }
 
-  const submitRegistration = (e: FormEvent) => {
-    e.preventDefault()
-    setRegistered(true)
-    setPhase('registration')
-    window.setTimeout(() => document.querySelector('#digital-pass')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
+    // STEP 3: Load Razorpay Checkout
+    const scriptLoaded = await loadRazorpayScript()
+
+    if (!scriptLoaded || !window.Razorpay) {
+      throw new Error('Unable to load Razorpay Checkout.')
+    }
+
+    // STEP 4: Open Razorpay Checkout
+    const checkout = new window.Razorpay({
+      key: orderResult.keyId,
+      amount: orderResult.order.amount,
+      currency: orderResult.order.currency,
+      name: 'ELVORA',
+      description: 'Haldi & Ethnic Day',
+      order_id: orderResult.order.id,
+
+      theme: {
+        color: '#e8b923'
+      },
+
+      // STEP 5: Verify payment on backend
+      handler: async (paymentResponse) => {
+        setRegistrationLoading(true)
+        setRegistrationError('')
+        setRegistrationSuccess('Verifying your payment...')
+
+        try {
+          const verifyResponse = await fetch(
+            `${API_BASE_URL}/api/payments/verify`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify(paymentResponse)
+            }
+          )
+
+          const verifyResult = await verifyResponse.json()
+
+          if (!verifyResponse.ok || !verifyResult.success) {
+            throw new Error(
+              verifyResult.message || 'Payment verification failed.'
+            )
+          }
+
+          if (!Array.isArray(verifyResult.tickets) || verifyResult.tickets.length === 0) {
+            throw new Error(
+              'Payment is verified, but E-Pass generation is pending. Please contact ELVORA with booking ID ' + registration.code
+            )
+          }
+
+          const readyTickets: CustomerTicket[] = verifyResult.tickets.map((ticket: Omit<CustomerTicket, 'registrationCode' | 'eventName'>) => ({
+            ...ticket,
+            registrationCode: registration.code,
+            eventName: EVENT.name
+          }))
+
+          setCustomerTickets(readyTickets)
+          setRegistrationSuccess(
+            `Payment successful! Your booking ID is ${registration.code}. Your individual E-Passes are ready below.`
+          )
+          setRegistrationError('')
+          console.log('Verified payment:', verifyResult.payment)
+
+        } catch (error) {
+          setRegistrationError(
+            error instanceof Error
+              ? error.message
+              : 'Payment verification failed.'
+          )
+
+          setRegistrationSuccess('')
+        } finally {
+          setRegistrationLoading(false)
+        }
+      },
+
+      modal: {
+        ondismiss: () => {
+          setRegistrationError(
+            'Payment was not completed. Your registration is saved as pending.'
+          )
+          setRegistrationLoading(false)
+        }
+      }
+    })
+
+    setRegistrationSuccess(
+      `Registration saved! Booking ID: ${registration.code}. Complete your payment below.`
+    )
+
+    setRegistrationLoading(false)
+    checkout.open()
+
+  } catch (error) {
+    setRegistrationError(
+      error instanceof Error
+        ? error.message
+        : 'Something went wrong. Please try again.'
+    )
+
+    setRegistrationSuccess('')
+    setRegistrationLoading(false)
   }
+}
+
 
   return (
     <div className="site-shell">
-      <header className="nav">
+        <header className="nav">
         <a className="brand" href="#top" aria-label="Elvora home">
           <span className="brand-mark">E</span>
           <span>ELVORA<small>Celebrate the light</small></span>
         </a>
+
         <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
-          {navItems.map((item) => <a key={item.label} href={`#${item.label.toLowerCase().replace(' ', '-')}`} onClick={() => { setMenuOpen(false); if (item.phase) go(item.phase) }}>{item.label}</a>)}
+          {navItems.map((item) => (
+            <a
+              key={item.label}
+              href={item.target}
+              onClick={() => setMenuOpen(false)}
+            >
+              {item.label}
+            </a>
+          ))}
         </nav>
-        <a className="nav-ticket" href="#tickets" onClick={() => go('registration')}><Icon name="ticket" /> Get tickets</a>
-        <button className="menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Icon name={menuOpen ? 'close' : 'menu'} /></button>
+
+        <a className="nav-ticket" href="#tickets">
+          <Icon name="ticket" />
+          Get tickets
+        </a>
+
+        <button
+          className="menu-button"
+          onClick={() => setMenuOpen(!menuOpen)}
+          aria-label="Toggle navigation"
+        >
+          <Icon name={menuOpen ? 'close' : 'menu'} />
+        </button>
       </header>
 
       <main id="top">
-        {/* ---------------- HERO: video (left) + headline (right) ---------------- */}
+
+        {/* ---------------- HERO ---------------- */}
+
         <section className="hero" aria-labelledby="hero-title">
-          <div className="hero-sun sun-one" /><div className="hero-sun sun-two" />
-          <div className="petal-field" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}</div>
+          <div className="hero-sun sun-one" />
+          <div className="hero-sun sun-two" />
+
+          <div className="petal-field" aria-hidden="true">
+            {Array.from({ length: 16 }, (_, i) => (
+              <i key={i} style={{ '--i': i } as CSSProperties} />
+            ))}
+          </div>
 
           <div className="hero-video-col">
             <figure className="film-frame">
-              <img 
-  className="hero-film"
-  src="/assets/gallery/haldi-friends-hero.jpg"
-  alt="Friends enjoying the ELVORA Haldi celebration"
-/>
-              
-              
+              <img
+                className="hero-film"
+                src="/assets/gallery/haldi-friends-hero.jpg"
+                alt="Friends enjoying the ELVORA Haldi celebration"
+              />
             </figure>
           </div>
 
           <div className="hero-copy">
-            <p className="eyebrow"><span /> Haldi &amp; Ethnic Day · {EVENT.dates}</p>
-            <h1 id="hero-title">A celebration<br />dipped in <em>sunshine.</em></h1>
-            <p className="hero-intro">Step into ELVORA—where tradition glows, friendships bloom and every frame feels like a festival.</p>
+            <p className="eyebrow">
+              <span /> Haldi &amp; Ethnic Day · {EVENT.dates}
+            </p>
+
+            <h1 id="hero-title">
+              A celebration<br />dipped in <em>sunshine.</em>
+            </h1>
+
+            <p className="hero-intro">
+              Step into ELVORA—where tradition glows, friendships bloom and every frame feels like a festival.
+            </p>
+
             <div className="hero-actions">
-              <a href="#tickets" className="button primary" onClick={() => go('registration')}>Reserve your pass <Icon name="arrow" /></a>
-              <button className="text-button" onClick={() => document.querySelector('#experience')?.scrollIntoView({ behavior: 'smooth' })}><span className="play">▶</span> Explore the day</button>
+              <a href="#tickets" className="button primary">
+                Reserve your pass <Icon name="arrow" />
+              </a>
+
+              <a href="#experience" className="text-button">
+                <span className="play">▶</span> Explore the day
+              </a>
             </div>
+
             <div className="hero-meta">
-              <div><Icon name="calendar" /><span><small>SAVE THE DATE</small>DECEMBER 19 </span></div>
-              <div><Icon name="clock" /><span><small>THE MOMENT</small>9:00 AM – 4:00 PM</span></div>
-              <div><Icon name="ticket" /><span><small>TICKET</small>{EVENT.priceLabel.toUpperCase()}</span></div>
+              <div>
+                <Icon name="calendar" />
+                <span><small>SAVE THE DATE</small>DECEMBER 19</span>
+              </div>
+              <div>
+                <Icon name="clock" />
+                <span><small>THE MOMENT</small>9:00 AM – 4:00 PM</span>
+                              </div>
+              <div>
+                <Icon name="ticket" />
+                <span><small>TICKET</small>{EVENT.priceLabel.toUpperCase()}</span>
+              </div>
             </div>
           </div>
-          <a href="#story" className="scroll-cue"><span>SCROLL TO CELEBRATE</span><i><Icon name="arrow" /></i></a>
+
+          <a href="#story" className="scroll-cue">
+            <span>SCROLL TO CELEBRATE</span>
+            <i><Icon name="arrow" /></i>
+          </a>
         </section>
 
-        <section className="brand-reveal" id="story" onClick={() => enter('story')}>
+        {/* ---------------- BRAND STORY ---------------- */}
+
+        <section className="brand-reveal" id="story">
           <p className="kicker">THE NAME OF THE CELEBRATION</p>
-          <div className="reveal-logo"><span>ELVORA</span><i><Icon name="sparkle" size={34} /></i></div>
-          <p className="reveal-line">Born from <em>élan</em> and <em>aura</em> — a day for every beautiful version of you.</p>
-          <div className="marquee"><div>HALDI <b>✦</b> HERITAGE <b>✦</b> HAPPINESS <b>✦</b> HALDI <b>✦</b> HERITAGE <b>✦</b> HAPPINESS <b>✦</b></div></div>
-        </section>
 
-        {/* ---------------- Phases: tap a card, the guide responds ---------------- */}
-        <section className="host-section" id="experience">
-          <div className="section-heading center">
-            <p className="kicker">YOUR GUIDE TO THE GOLDEN DAY</p>
-            <h2>Follow the <em>yellow.</em></h2>
-            <p className="section-sub">Tap any phase of the day and your ELVORA host will show you around.</p>
+          <div className="reveal-logo">
+            <span>ELVORA</span>
+            <i><Icon name="sparkle" size={34} /></i>
           </div>
-          <div className="phase-grid">
-            {phases.map((p, i) => (
-              <button key={p.id} className={phase === p.id ? 'phase-card active' : 'phase-card'} onClick={() => go(p.id, { scroll: true })} aria-pressed={phase === p.id}>
-                <span className="phase-num">0{i + 1}</span>
-                <span className="phase-icon"><Icon name={p.icon} size={24} /></span>
-                <b>{p.label}</b>
-                <small>{p.blurb}</small>
-              </button>
-            ))}
+
+          <p className="reveal-line">
+            Born from <em>élan</em> and <em>aura</em> — a day for every beautiful version of you.
+          </p>
+
+          <div className="marquee">
+            <div>
+              HALDI <b>✦</b> HERITAGE <b>✦</b> HAPPINESS <b>✦</b>
+              HALDI <b>✦</b> HERITAGE <b>✦</b> HAPPINESS <b>✦</b>
+            </div>
           </div>
         </section>
 
-        <section className="intro-grid" onClick={() => enter('story')}>
-          <div className="intro-image"><img src="/assets/haldi-celebration.png" alt="Friends celebrating Haldi under marigold flowers" /><span>THE GOLDEN HOUR<br />LASTS ALL DAY.</span></div>
+        {/* ---------------- EXPERIENCE ---------------- */}
+
+        <section className="intro-grid" id="experience">
+          <div className="intro-image">
+            <img
+              src="/assets/haldi-celebration.png"
+              alt="Friends celebrating Haldi under marigold flowers"
+            />
+            <span>THE GOLDEN HOUR<br />LASTS ALL DAY.</span>
+          </div>
+
           <div className="intro-copy">
-            <p className="kicker">HALDI &amp; ETHNIC DAY · {EVENT.dates.toUpperCase()}</p>
+            <p className="kicker">
+              HALDI &amp; ETHNIC DAY · {EVENT.dates.toUpperCase()}
+            </p>
+
             <h2>Tradition,<br /><em>reimagined.</em></h2>
-            <p className="lead">Not just an event. A bright, beautiful pause from the everyday.</p>
-            <p>Come for the colour, stay for the connections. ELVORA brings our campus together through music, rituals, style and the kind of joy that looks good on everyone.</p>
-            <div className="mini-stats"><div><b>05</b><span>Signature<br />experiences</span></div><div><b>01</b><span>Complete<br />day</span></div><div><b>∞</b><span>Golden<br />memories</span></div></div>
+
+            <p className="lead">
+              Not just an event. A bright, beautiful pause from the everyday.
+            </p>
+
+            <p>
+              Come for the colour, stay for the connections. ELVORA brings our campus together through music, rituals, style and the kind of joy that looks good on everyone.
+            </p>
+
+            <div className="mini-stats">
+              <div><b>05</b><span>Signature<br />experiences</span></div>
+              <div><b>01</b><span>Complete<br />day</span></div>
+              <div><b>∞</b><span>Golden<br />memories</span></div>
+            </div>
           </div>
         </section>
 
-        {/* ---------------- Activities (+ Photobooth) ---------------- */}
+        {/* ---------------- ACTIVITIES ---------------- */}
+
         <section className="activities" id="activities">
           <div className="section-heading split">
-            <div><p className="kicker">THE ELVORA EXPERIENCE</p><h2>Made for your<br /><em>highlight reel.</em></h2></div>
-            <p>Every corner holds a new reason to smile. Wander, play, dance—or simply soak in the glow.</p>
+            <div>
+              <p className="kicker">THE ELVORA EXPERIENCE</p>
+              <h2>Made for your<br /><em>highlight reel.</em></h2>
+            </div>
+            <p>
+              Every corner holds a new reason to smile. Wander, play, dance—or simply soak in the glow.
+            </p>
           </div>
-          <div className="activity-grid">
-            {activities.map((item) => <article key={item.title} className="activity-card" onClick={() => enter('activities')}>
-              <div className="card-top"><span><Icon name={item.icon} size={26} /></span><small>{item.number}</small></div>
-              <h3>{item.title}</h3><p>{item.text}</p><a href="#tickets" aria-label={`Explore ${item.title}`}><Icon name="arrow" /></a>
-            </article>)}
 
-            <article className="activity-card photobooth-card" onClick={() => enter('activities')}>
+          <div className="activity-grid">
+            {activities.map((item) => (
+              <article key={item.title} className="activity-card">
+                <div className="card-top">
+                  <span><Icon name={item.icon} size={26} /></span>
+                  <small>{item.number}</small>
+                </div>
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+                <a href="#tickets" aria-label={`Explore ${item.title}`}>
+                  <Icon name="arrow" />
+                </a>
+              </article>
+            ))}
+
+            <article className="activity-card photobooth-card">
               <div className="photobooth-photo">
-                <Photo src="/assets/activities/photobooth.jpg" alt="Guests posing together at the ELVORA photobooth" label="Photobooth" />
+                <Photo
+                  src="/assets/activities/photobooth.jpg"
+                  alt="Guests posing together at the ELVORA photobooth"
+                  label="Photobooth"
+                />
               </div>
+
               <div className="photobooth-body">
-                <div className="card-top"><span><Icon name="camera" size={26} /></span><small>05</small></div>
+                <div className="card-top">
+                  <span><Icon name="camera" size={26} /></span>
+                  <small>05</small>
+                </div>
+
                 <h3>Photobooth</h3>
-                <p>Step inside, strike a pose and capture memorable pictures with your friends — fun props, golden-hour smiles and keepsakes of your Haldi day.</p>
-                <a href="#tickets" aria-label="Explore Photobooth"><Icon name="arrow" /></a>
+
+                <p>
+                  Step inside, strike a pose and capture memorable pictures with your friends — fun props, golden-hour smiles and keepsakes of your Haldi day.
+                </p>
+
+                <a href="#tickets" aria-label="Explore Photobooth">
+                  <Icon name="arrow" />
+                </a>
               </div>
             </article>
           </div>
         </section>
 
-        {/* ---------------- Dress code: separate men / women cards ---------------- */}
-        <section className="dress-code" id="dress-code" onClick={() => enter('dress')}>
+        {/* ---------------- DRESS CODE ---------------- */}
+
+        <section className="dress-code" id="dress-code">
           <div className="section-heading center">
             <p className="kicker">THE DRESS CODE EDIT</p>
             <h2>Dress like <em>daylight.</em></h2>
-            <p className="section-sub">Yellow, cream and a little gold. Choose your look.</p>
+            <p className="section-sub">
+              Yellow, cream and a little gold. Choose your look.
+            </p>
           </div>
+
           <div className="dress-grid">
             <article className="dress-card">
-              <div className="dress-photo"><Photo src="/assets/dress/men-dress-code.jpg" alt="Man in a yellow kurta with cream dhoti and angavastram" label="Men's dress code — full-body photo" /></div>
+              <div className="dress-photo">
+                <Photo
+                  src="/assets/dress/men-dress-code.jpg"
+                  alt="Man in a yellow kurta with cream dhoti and angavastram"
+                  label="Men's dress code — full-body photo"
+                />
+              </div>
+
               <div className="dress-info">
                 <small className="kicker">FOR HIM</small>
                 <h3>Men’s Dress Code</h3>
                 <ul>
-                  {['Traditional yellow kurta', 'Cream or white dhoti / veshti', 'Optional: angavastram, juttis & a pocket of marigolds'].map((t) => <li key={t}><Icon name="check" />{t}</li>)}
+                  {[
+                    'Traditional yellow kurta',
+                    'Cream or white dhoti / veshti',
+                    'Optional: angavastram, juttis & a pocket of marigolds'
+                  ].map((t) => (
+                    <li key={t}><Icon name="check" />{t}</li>
+                  ))}
                 </ul>
               </div>
             </article>
+
             <article className="dress-card">
-              <div className="dress-photo"><Photo src="/assets/dress/women-dress-code.jpg" alt="Woman in a yellow and cream lehenga with floral styling" label="Women's dress code — full-body photo" /></div>
+              <div className="dress-photo">
+                <Photo
+                  src="/assets/dress/women-dress-code.jpg"
+                  alt="Woman in a yellow and cream lehenga with floral styling"
+                  label="Women's dress code — full-body photo"
+                />
+              </div>
+
               <div className="dress-info">
                 <small className="kicker">FOR HER</small>
                 <h3>Women’s Dress Code</h3>
                 <ul>
-                  {['Yellow or cream lehenga', 'Elegant ethnic styling with soft drapes', 'Fresh florals, jhumkas & golden accents'].map((t) => <li key={t}><Icon name="check" />{t}</li>)}
+                  {[
+                    'Yellow or cream lehenga',
+                    'Elegant ethnic styling with soft drapes',
+                    'Fresh florals, jhumkas & golden accents'
+                  ].map((t) => (
+                    <li key={t}><Icon name="check" />{t}</li>
+                  ))}
                 </ul>
               </div>
             </article>
           </div>
-          <div className="swatches center-swatches"><span style={{ background: '#F5C928' }} /><span style={{ background: '#FFE89A' }} /><span style={{ background: '#FFF4D6' }} /><span style={{ background: '#FFFDF5' }} /><small>THE PALETTE</small></div>
+
+          <div className="swatches center-swatches">
+            <span style={{ background: '#F5C928' }} />
+            <span style={{ background: '#FFE89A' }} />
+            <span style={{ background: '#FFF4D6' }} />
+            <span style={{ background: '#FFFDF5' }} />
+            <small>THE PALETTE</small>
+          </div>
         </section>
 
-        {/* ---------------- Resort (own phase) ---------------- */}
-        <section className="resort" id="resort" onClick={() => enter('resort')}>
+        {/* ---------------- RESORT ---------------- */}
+
+        <section className="resort" id="resort">
           <div className="section-heading split">
-            <div><p className="kicker">THE RESORT</p><h2>Wild Woods<br /><em>Resort.</em></h2></div>
-            <p>Our Haldi &amp; Ethnic Day takes over Wild Woods Resort in Anaikatti, Coimbatore — an outdoor resort surrounded by greenery, made for a full day of celebration.</p>
+            <div>
+              <p className="kicker">THE RESORT</p>
+              <h2>Wild Woods<br /><em>Resort.</em></h2>
+            </div>
+
+            <p>
+              Our Haldi &amp; Ethnic Day takes over Wild Woods Resort in Anaikatti, Coimbatore — an outdoor resort surrounded by greenery, made for a full day of celebration.
+            </p>
           </div>
+
           <ResortVideo />
+
           <div className="resort-bar">
-            <span><Icon name="map" /><b>Wild Woods Resort</b><small>Anaikatti, Coimbatore, Tamil Nadu</small></span>
-            <a className="button outline" href={MAPS_URL} target="_blank" rel="noreferrer">View on Google Maps <Icon name="arrow" /></a>
+            <span>
+              <Icon name="map" />
+              <b>Wild Woods Resort</b>
+              <small>Anaikatti, Coimbatore, Tamil Nadu</small>
+            </span>
+                        <a className="button outline" href={MAPS_URL} target="_blank" rel="noreferrer">
+              View on Google Maps <Icon name="arrow" />
+            </a>
           </div>
         </section>
 
-        <section className="venue" id="venue" onClick={() => enter('location')}>
+        {/* ---------------- VENUE ---------------- */}
+
+        <section className="venue" id="venue">
           <div className="venue-card">
             <div className="venue-copy">
               <p className="kicker">WHERE WE GATHER</p>
               <h2>Find your<br /><em>way here.</em></h2>
-              <p>Directions to Wild Woods Resort, Anaikatti. Tap the map, or open it in Google Maps for turn-by-turn navigation.</p>
-              <address>Wild Woods Resort<br />Anaikatti, Coimbatore, Tamil Nadu</address>
-              <a className="button outline" href={MAPS_URL} target="_blank" rel="noreferrer">Open in maps <Icon name="arrow" /></a>
+              <p>
+                Directions to Wild Woods Resort, Anaikatti. Tap the map, or open it in Google Maps for turn-by-turn navigation.
+              </p>
+
+              <address>
+                Wild Woods Resort<br />
+                Anaikatti, Coimbatore, Tamil Nadu
+              </address>
+
+              <a className="button outline" href={MAPS_URL} target="_blank" rel="noreferrer">
+                Open in maps <Icon name="arrow" />
+              </a>
             </div>
+
             <div className="map-art" aria-label="Map showing Wild Woods Resort, Anaikatti">
-              <div className="map-road road-one" /><div className="map-road road-two" /><div className="map-road road-three" />
-              <div className="map-pin"><span><Icon name="map" /></span><b>WILD WOODS</b><small>ANAIKATTI</small></div>
-              <iframe className="map-frame" title="Wild Woods Resort, Anaikatti on Google Maps" src={MAPS_EMBED} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+              <div className="map-road road-one" />
+              <div className="map-road road-two" />
+              <div className="map-road road-three" />
+
+              <div className="map-pin">
+                <span><Icon name="map" /></span>
+                <b>WILD WOODS</b>
+                <small>ANAIKATTI</small>
+              </div>
+
+              <iframe
+                className="map-frame"
+                title="Wild Woods Resort, Anaikatti on Google Maps"
+                src={MAPS_EMBED}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+              />
             </div>
           </div>
-          <div className="venue-facts"><div><Icon name="clock" /><span><small>ARRIVE BY</small><b>9:00 AM</b></span></div><div><Icon name="map" /><span><small>PLACE</small><b>Anaikatti, Coimbatore</b></span></div><div><Icon name="calendar" /><span><small>DATES</small><b>December 19 &amp; 20</b></span></div></div>
-        </section>
 
-        {/* ---------------- Realistic gallery ---------------- */}
-        <section className="gallery-section" id="gallery">
-          <div className="section-heading center"><p className="kicker">FRAMES FROM THE FEELING</p><h2>What it <em>looks like.</em></h2><p className="section-sub">Friends, colour, water, music and a resort full of joy.</p></div>
-          <div className="gallery-grid">
-            {gallery.map((image, index) => <button key={image.src} className={`gallery-item g${index + 1}`} onClick={() => setGalleryOpen(index)} aria-label={`Open photo: ${image.title}`}>
-              <Photo src={image.src} alt={image.title} label={image.title} /><span><Icon name="camera" />{image.title}</span>
-            </button>)}
+          <div className="venue-facts">
+            <div>
+              <Icon name="clock" />
+              <span><small>ARRIVE BY</small><b>9:00 AM</b></span>
+            </div>
+            <div>
+              <Icon name="map" />
+              <span><small>PLACE</small><b>Anaikatti, Coimbatore</b></span>
+            </div>
+            <div>
+              <Icon name="calendar" />
+              <span><small>DATES</small><b>December 19 &amp; 20</b></span>
+            </div>
           </div>
         </section>
 
-        {/* ---------------- Tickets ---------------- */}
-        <section className="tickets" id="tickets" onClick={() => enter('registration')}>
-          <div className="ticket-heading"><p className="kicker">RESERVE YOUR PLACE IN THE SUN</p><h2>Your golden day<br /><em>starts here.</em></h2><p>Bring your brightest self. Registration takes less than a minute.</p></div>
+        {/* ---------------- GALLERY ---------------- */}
+
+        <section className="gallery-section" id="gallery">
+          <div className="section-heading center">
+            <p className="kicker">FRAMES FROM THE FEELING</p>
+            <h2>What it <em>looks like.</em></h2>
+            <p className="section-sub">
+              Friends, colour, water, music and a resort full of joy.
+            </p>
+          </div>
+
+          <div className="gallery-grid">
+            {gallery.map((image, index) => (
+              <button
+                key={image.src}
+                className={`gallery-item g${index + 1}`}
+                onClick={() => setGalleryOpen(index)}
+                aria-label={`Open photo: ${image.title}`}
+              >
+                <Photo
+                  src={image.src}
+                  alt={image.title}
+                  label={image.title}
+                />
+                <span><Icon name="camera" />{image.title}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+                {/* ---------------- TICKETS & REGISTRATION ---------------- */}
+
+        <section className="tickets" id="tickets">
+          <div className="ticket-heading">
+            <p className="kicker">RESERVE YOUR PLACE IN THE SUN</p>
+            <h2>Your golden day<br /><em>starts here.</em></h2>
+            <p>Bring your brightest self. Registration takes less than a minute.</p>
+          </div>
+
           <div className="ticket-builder">
             <div className="ticket-options">
               <div className="ticket-single">
-                <span><small>ELVORA · HALDI &amp; ETHNIC DAY</small><b>Complete-day pass</b><em>{EVENT.dates} · {EVENT.time}</em></span>
+                <span>
+                  <small>ELVORA · HALDI &amp; ETHNIC DAY</small>
+                  <b>Complete-day pass</b>
+                  <em>{EVENT.dates} · {EVENT.time}</em>
+                </span>
                 <strong>{EVENT.priceLabel}</strong>
               </div>
-              <div className="quantity"><span><small>NUMBER OF PASSES</small><b>{quantity === 1 ? 'Individual entry' : `${quantity} guests`}</b></span><div><button type="button" onClick={() => setQuantity(Math.max(1, quantity - 1))} aria-label="Fewer passes">−</button><b>{quantity}</b><button type="button" onClick={() => setQuantity(Math.min(8, quantity + 1))} aria-label="More passes">+</button></div></div>
+
+              <div className="quantity">
+                <span>
+                  <small>NUMBER OF PASSES</small>
+                  <b>{quantity === 1 ? 'Individual entry' : `${quantity} guests`}</b>
+                </span>
+                                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (quantity > 1) {
+                        setQuantity(quantity - 1)
+                        setAttendees(prev => prev.slice(0, -1))
+                      }
+                    }}
+                    disabled={quantity <= 1 || registrationLoading}
+                    aria-label="Fewer passes"
+                  >
+                    −
+                  </button>
+
+                  <b>{quantity}</b>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (quantity < 4) {
+                        setQuantity(quantity + 1)
+                        setAttendees(prev => [
+                          ...prev,
+                          {
+                            full_name: '',
+                            phone: '',
+                            email: '',
+                            age: ''
+                          }
+                        ])
+                      }
+                    }}
+                    disabled={quantity >= 4 || registrationLoading}
+                    aria-label="More passes"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <form className="register-form" onSubmit={submitRegistration}>
+                {attendees.map((person, index) => (
+                  <div className="attendee-form" key={index}>
+                    <h3>PARTICIPANT {index + 1}</h3>
+
+                    <label>
+                      <span>FULL NAME *</span>
+                      <input
+                        required
+                        type="text"
+                        value={person.full_name}
+                        placeholder="Enter full name"
+                        onChange={e => {
+                          const value = e.target.value
+                          setAttendees(prev =>
+                            prev.map((item, i) =>
+                              i === index ? { ...item, full_name: value } : item
+                            )
+                          )
+                        }}
+                      />
+                    </label>
+
+                    <label>
+                      <span>MOBILE NUMBER</span>
+                      <input
+                        type="tel"
+                        value={person.phone}
+                        placeholder="+91 00000 00000"
+                        onChange={e => {
+                          const value = e.target.value
+                          setAttendees(prev =>
+                            prev.map((item, i) =>
+                              i === index ? { ...item, phone: value } : item
+                            )
+                          )
+                        }}
+                      />
+                    </label>
+
+                    <label>
+                      <span>EMAIL ADDRESS</span>
+                      <input
+                        type="email"
+                        value={person.email}
+                        placeholder="you@example.com"
+                        onChange={e => {
+                          const value = e.target.value
+                          setAttendees(prev =>
+                            prev.map((item, i) =>
+                              i === index ? { ...item, email: value } : item
+                            )
+                          )
+                        }}
+                      />
+                    </label>
+
+                    <label>
+                      <span>AGE</span>
+                      <input
+                        type="number"
+                        min="1"
+                        max="120"
+                        value={person.age}
+                        placeholder="Enter age"
+                        onChange={e => {
+                          const value = e.target.value
+                          setAttendees(prev =>
+                            prev.map((item, i) =>
+                              i === index ? { ...item, age: value } : item
+                            )
+                          )
+                        }}
+                      />
+                    </label>
+                  </div>
+                ))}
+
+                {registrationError && (
+                  <p role="alert" style={{ color: '#b42318' }}>
+                    {registrationError}
+                  </p>
+                )}
+
+                {registrationSuccess && (
+                  <p role="status" style={{ color: '#18794e' }}>
+                    <Icon name="check" />
+                    {registrationSuccess}
+                  </p>
+                )}
+                                {customerTickets.length > 0 && (
+                  <div className="customer-epasses" aria-live="polite">
+                    <h3>YOUR INDIVIDUAL E-PASSES</h3>
+                    <p>Payment confirmed. Download and save each participant's pass.</p>
+                    {customerTickets.map((ticket, index) => (
+                      <div className="customer-epass" key={ticket.ticketCode}>
+                        <div>
+                          <strong>{ticket.fullName}</strong>
+                          <small>Participant {index + 1} · {ticket.ticketCode}</small>
+                        </div>
+                        <button
+                          type="button"
+                          className="button register-button"
+                          onClick={() => {
+                            void downloadEPass(ticket).catch(error => {
+                              setRegistrationError(error instanceof Error ? error.message : 'Unable to download E-Pass.')
+                            })
+                          }}
+                        >
+                          <Icon name="ticket" /> Download E-Pass
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <button
+                  className="button register-button"
+                  type="submit"
+                  disabled={registrationLoading}
+                >
+                  {registrationLoading
+                    ? 'Saving registration...'
+                    : `Reserve ${quantity} pass${quantity > 1 ? 'es' : ''} · ${formatINR(EVENT.price * quantity)}`}
+                  {!registrationLoading && <Icon name="arrow" />}
+                </button>
+
+                <p>
+                  <Icon name="info" />
+                  Complete your payment securely through Razorpay Checkout.
+                </p>
+              </form>
             </div>
-            <form className="register-form" onSubmit={submitRegistration}>
-              <label><span>YOUR NAME</span><input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter full name" /></label>
-              <label><span>EMAIL ADDRESS</span><input required type="email" placeholder="you@example.com" /></label>
-              <label><span>MOBILE NUMBER</span><input required type="tel" placeholder="+91 00000 00000" /></label>
-              <label><span>COLLEGE / ORGANISATION</span><input required placeholder="Where are you joining from?" /></label>
-              <button className="button register-button" type="submit">Reserve my pass · {formatINR(EVENT.price * quantity)}<Icon name="arrow" /></button>
-              <p><Icon name="check" /> No payment will be collected in this prototype.</p>
-            </form>
           </div>
         </section>
 
-        <section className={registered ? 'digital-pass revealed' : 'digital-pass'} id="digital-pass">
-          <div className="pass-intro">
-            <p className="kicker">{registered ? 'YOUR RESERVATION PREVIEW' : 'A LITTLE PREVIEW'}</p>
-            <h2>{registered ? <>You’re on the <em>golden list.</em></> : <>This could be<br /><em>yours.</em></>}</h2>
-            <p>Your ELVORA digital pass—made for your wallet and your camera roll.</p>
-          </div>
-          <div className="pass">
-            <div className="pass-main">
-              <div className="pass-brand"><span className="brand-mark">E</span><b>ELVORA<small>HALDI &amp; ETHNIC DAY</small></b></div>
-              <span className="pass-type">COMPLETE-DAY PASS</span>
-              <div className="pass-title">DRESSED IN<br /><em>DAYLIGHT.</em></div>
-              <div className="pass-data"><div><small>GUEST</small><b>{name || 'YOUR NAME'}</b></div><div><small>DATE</small><b>{EVENT.datesShort}</b></div><div><small>TIME</small><b>9 AM – 4 PM</b></div></div>
-            </div>
-            <div className="pass-stub">
-              <span>ADMIT</span><strong>{quantity}</strong><small>GUEST{quantity > 1 ? 'S' : ''}</small>
-              <div className="qr" aria-label="Decorative QR code"><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
-              <b>ELV•1226</b>
-            </div>
-          </div>
-        </section>
+        {/* ---------------- SANGEETH NOTE ---------------- */}
 
-        {/* ---------------- Sangeeth disclaimer ---------------- */}
         <section className="sangeeth" id="sangeeth" aria-labelledby="sangeeth-title">
           <div className="sangeeth-card">
             <div className="sangeeth-copy">
-              <p className="kicker"><Icon name="sparkle" size={14} /> A LITTLE NOTE</p>
-              <div className="bulbs" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} style={{ '--b': i } as CSSProperties} />)}</div>
+              <p className="kicker">
+                <Icon name="sparkle" size={14} /> A LITTLE NOTE
+              </p>
+
+              <div className="bulbs" aria-hidden="true">
+                {Array.from({ length: 9 }, (_, i) => (
+                  <i key={i} style={{ '--b': i } as CSSProperties} />
+                ))}
+              </div>
+
               <h2 id="sangeeth-title">Sangeeth is planned that night.</h2>
-              <p className="sangeeth-dm"><a href={CONTACT.instagram} target="_blank" rel="noreferrer">If interested, DM us.</a></p>
+
+              <p className="sangeeth-dm">
+                <a href={CONTACT.instagram} target="_blank" rel="noreferrer">
+                  If interested, DM us.
+                </a>
+              </p>
             </div>
+
             <div className="sangeeth-photo">
-              <Photo src="/assets/sangeeth-night.jpg" alt="Night-time Sangeeth celebration with warm lights, music and dancing" label="Sangeeth night celebration" />
+              <Photo
+                src="/assets/sangeeth-night.jpg"
+                alt="Night-time Sangeeth celebration with warm lights, music and dancing"
+                label="Sangeeth night celebration"
+              />
             </div>
           </div>
         </section>
+
       </main>
+
+      {/* ---------------- FOOTER ---------------- */}
 
       <footer>
         <div className="footer-brand">ELVORA <span>✦</span></div>
         <p>Come bright. Leave brighter.</p>
+
         <div>
-          <a href={CONTACT.instagram} target="_blank" rel="noreferrer">Instagram {CONTACT.instagramHandle}</a>
-          <a href={`https://wa.me/${CONTACT.whatsapp}`} target="_blank" rel="noreferrer">WhatsApp</a>
-          <a href={`tel:${CONTACT.phone}`}>Call {CONTACT.phoneLabel}</a>
-          <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
+          <a href={CONTACT.instagram} target="_blank" rel="noreferrer">
+            Instagram {CONTACT.instagramHandle}
+          </a>
+
+          <a href={`https://wa.me/${CONTACT.whatsapp}`} target="_blank" rel="noreferrer">
+            WhatsApp
+          </a>
+
+          <a href={`tel:${CONTACT.phone}`}>
+            Call {CONTACT.phoneLabel}
+          </a>
+
+          <a href={`mailto:${CONTACT.email}`}>
+            {CONTACT.email}
+          </a>
         </div>
-        <small>© 2026 ELVORA · A FRONTEND EVENT PROTOTYPE</small>
+
+        <small>© 2026 ELVORA · Celebrate every moment</small>
       </footer>
 
-      <Guide phaseId={phase} speaking={narrator.speaking} muted={narrator.muted} onToggleMute={narrator.toggleMute} onReplay={() => go(phase)} />
+      {/* ---------------- GALLERY LIGHTBOX ---------------- */}
 
-      {galleryOpen !== null && <div className="lightbox" role="dialog" aria-modal="true" onClick={() => setGalleryOpen(null)}>
-        <button aria-label="Close gallery"><Icon name="close" size={28} /></button>
-        <Photo src={gallery[galleryOpen].src} alt={gallery[galleryOpen].title} label={gallery[galleryOpen].title} />
-        <p>{gallery[galleryOpen].title}</p>
-      </div>}
+      {galleryOpen !== null && (
+        <div
+          className="lightbox"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setGalleryOpen(null)}
+        >
+          <button aria-label="Close gallery">
+            <Icon name="close" size={28} />
+          </button>
+
+          <Photo
+            src={gallery[galleryOpen].src}
+            alt={gallery[galleryOpen].title}
+            label={gallery[galleryOpen].title}
+          />
+
+          <p>{gallery[galleryOpen].title}</p>
+        </div>
+      )}
+
     </div>
   )
 }
