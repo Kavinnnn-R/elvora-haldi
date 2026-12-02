@@ -20,7 +20,7 @@ const EVENT = {
   priceLabel: '₹1,499 / Person',
 }
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API = import.meta.env.VITE_API_URL || "https://elvora-haldi-production.up.railway.app";
 
 const MAPS_URL = 'https://www.google.com/maps/place/wild+woods+resort+anaikatti/data=!4m2!3m1!1s0x3ba88f06660a450f:0x2252b9c2f243fa36?sa=X&ved=1t:242&ictx=111'
 
