@@ -955,9 +955,12 @@ export default function Admin() {
               <article className="admin-paid-row" key={registration.id}>
                 <div className="admin-paid-row-top">
                   <div>
-                    <strong>
-                      {registration.registration_code || registration.id.slice(0, 8)}
-                    </strong>
+                    <div className="admin-paid-name">
+  {registration.attendees
+    ?.map(person => person.full_name)
+    .filter(Boolean)
+    .join(', ') || 'Name unavailable'}
+</div>
                     <div className="admin-muted">
                       {new Date(registration.created_at).toLocaleString()}
                     </div>
