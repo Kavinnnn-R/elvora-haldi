@@ -119,6 +119,7 @@ export default function Admin() {
   const [price, setPrice] = useState('1499');
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [message, setMessage] = useState('');
+  const [activeTab, setActiveTab] = useState<'registrations' | 'analytics'>('registrations');
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editAttendees, setEditAttendees] = useState<Attendee[]>([]);
@@ -353,7 +354,8 @@ export default function Admin() {
       setBusy(false);
     }
   }
-    // ---------------------------------------------------
+
+  // ---------------------------------------------------
   // EDIT REGISTRATION
   // ---------------------------------------------------
 
@@ -568,7 +570,34 @@ export default function Admin() {
 </html>`);
     printWindow.document.close();
   }
-    // ---------------------------------------------------
+
+  // ---------------------------------------------------
+  // PAID PARTICIPANT ANALYTICS
+  // Count only registrations that are both paid and confirmed.
+  // Pending, failed, created, and other statuses are excluded.
+  // ---------------------------------------------------
+
+  const paidRegistrations = registrations.filter(
+    registration =>
+      registration.payment_status === 'paid' &&
+      registration.registration_status === 'confirmed'
+  );
+
+  const paidParticipantCount = paidRegistrations.reduce(
+    (total, registration) =>
+      total + Number(registration.participant_count || 0),
+    0
+  );
+
+  const paidRegistrationCount = paidRegistrations.length;
+
+  const paidRevenueTotal = paidRegistrations.reduce(
+    (total, registration) =>
+      total + Number(registration.amount_paise || 0),
+    0
+  );
+
+  // ---------------------------------------------------
   // LOADING SCREEN
   // ---------------------------------------------------
 
@@ -684,6 +713,81 @@ export default function Admin() {
           margin: 12px auto 0;
           background: white;
         }
+
+        .admin-tabs {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin: 22px 0;
+          padding-bottom: 12px;
+          border-bottom: 1px solid rgba(120, 92, 45, .2);
+        }
+
+        .admin-tab-button {
+          padding: 11px 22px;
+          border: 1px solid rgba(120, 92, 45, .3);
+          border-radius: 8px;
+          background: #fffaf0;
+          color: #49351f;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .admin-tab-button.active {
+          background: #d6a943;
+          border-color: #b98b2f;
+          color: #fff;
+        }
+
+        .admin-analytics-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+          gap: 14px;
+          margin: 18px 0 24px;
+        }
+
+        .admin-analytics-card {
+          padding: 20px;
+          border: 1px solid rgba(120, 92, 45, .25);
+          border-radius: 12px;
+          background: rgba(255, 252, 242, .85);
+        }
+
+        .admin-analytics-card span {
+          display: block;
+          color: #806b49;
+          font-size: 13px;
+        }
+
+        .admin-analytics-card strong {
+          display: block;
+          margin-top: 8px;
+          color: #49351f;
+          font-size: 30px;
+        }
+
+        .admin-paid-row {
+          padding: 14px 0;
+          border-bottom: 1px solid rgba(120, 92, 45, .16);
+        }
+
+        .admin-paid-row:last-child {
+          border-bottom: 0;
+        }
+
+        .admin-paid-row-top {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 8px;
+        }
+
+        @media (max-width: 600px) {
+          .admin-tab-button {
+            flex: 1;
+            padding: 10px 12px;
+          }
+        }
       `}</style>
 
       <header className="admin-header">
@@ -781,257 +885,353 @@ export default function Admin() {
         </div>
       )}
 
-      {/* REGISTRATIONS */}
+      {/* ADMIN DASHBOARD TABS */}
 
-      <section className="admin-panel">
-        <div className="admin-section-heading">
-          <div>
-            <h2>Registrations</h2>
+      <div className="admin-tabs">
+        <button
+          type="button"
+          className={`admin-tab-button ${activeTab === 'registrations' ? 'active' : ''}`}
+          onClick={() => setActiveTab('registrations')}
+        >
+          Registrations
+        </button>
 
-            <p className="admin-muted">
-              Edit participant details only for unpaid bookings.
-            </p>
+        <button
+          type="button"
+          className={`admin-tab-button ${activeTab === 'analytics' ? 'active' : ''}`}
+          onClick={() => setActiveTab('analytics')}
+        >
+          Paid Analytics
+        </button>
+      </div>
+
+      {/* PAID ANALYTICS TAB */}
+
+      {activeTab === 'analytics' && (
+        <section className="admin-panel">
+          <div className="admin-section-heading">
+            <div>
+              <h2>Paid Participant Analytics</h2>
+              <p className="admin-muted">
+                Only successfully paid and confirmed registrations are included.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              className="admin-secondary"
+              onClick={refreshDashboard}
+              disabled={refreshing}
+            >
+              {refreshing ? 'Refreshing...' : 'Refresh Analytics'}
+            </button>
           </div>
 
-          <button
-            type="button"
-            className="admin-secondary"
-            onClick={refreshDashboard}
-            disabled={refreshing}
-          >
-            {refreshing ? 'Refreshing...' : 'Refresh'}
-          </button>
-        </div>
+          <div className="admin-analytics-grid">
+            <article className="admin-analytics-card">
+              <span>Total Paid Participants</span>
+              <strong>{paidParticipantCount}</strong>
+            </article>
 
-        {registrations.length === 0 && (
-          <p className="admin-muted">
-            No registrations found. Click Refresh to check again.
-          </p>
-        )}
+            <article className="admin-analytics-card">
+              <span>Successful Paid Registrations</span>
+              <strong>{paidRegistrationCount}</strong>
+            </article>
 
-        {registrations.map(registration => (
-          <article
-            className="admin-registration"
-            key={registration.id}
-          >
-            <div className="admin-registration-top">
-              <div>
+            <article className="admin-analytics-card">
+              <span>Confirmed Revenue</span>
+              <strong>{money(paidRevenueTotal)}</strong>
+            </article>
+          </div>
+
+          <h3>Successful Paid Registrations</h3>
+
+          {paidRegistrations.length === 0 ? (
+            <p className="admin-muted">
+              No successful paid registrations found yet.
+            </p>
+          ) : (
+            paidRegistrations.map(registration => (
+              <article className="admin-paid-row" key={registration.id}>
+                <div className="admin-paid-row-top">
+                  <div>
+                    <strong>
+                      {registration.registration_code || registration.id.slice(0, 8)}
+                    </strong>
+                    <div className="admin-muted">
+                      {new Date(registration.created_at).toLocaleString()}
+                    </div>
+                  </div>
+
+                  <strong>{money(registration.amount_paise)}</strong>
+                </div>
+
+                <div className="admin-registration-meta">
+                  <span>
+                    {Number(registration.participant_count || 0)} paid participant(s)
+                  </span>
+                  <span className="admin-status paid">PAID</span>
+                  <span>CONFIRMED</span>
+                </div>
+              </article>
+            ))
+          )}
+        </section>
+      )}
+
+      {/* REGISTRATIONS TAB */}
+
+      {activeTab === 'registrations' && (
+        <section className="admin-panel">
+          <div className="admin-section-heading">
+            <div>
+              <h2>Registrations</h2>
+
+              <p className="admin-muted">
+                Edit participant details only for unpaid bookings.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              className="admin-secondary"
+              onClick={refreshDashboard}
+              disabled={refreshing}
+            >
+              {refreshing ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
+
+          {registrations.length === 0 && (
+            <p className="admin-muted">
+              No registrations found. Click Refresh to check again.
+            </p>
+          )}
+
+          {registrations.map(registration => (
+            <article
+              className="admin-registration"
+              key={registration.id}
+            >
+              <div className="admin-registration-top">
+                <div>
+                  <strong>
+                    {registration.registration_code ||
+                      registration.id.slice(0, 8)}
+                  </strong>
+
+                  <span>
+                    {new Date(registration.created_at).toLocaleString()}
+                  </span>
+                </div>
+
                 <strong>
-                  {registration.registration_code ||
-                    registration.id.slice(0, 8)}
+                  {money(registration.amount_paise)}
                 </strong>
+              </div>
+
+              <div className="admin-registration-meta">
+                <span>
+                  {registration.participant_count} participant(s)
+                </span>
+
+                <span
+                  className={`admin-status ${registration.payment_status}`}
+                >
+                  {registration.payment_status}
+                </span>
 
                 <span>
-                  {new Date(registration.created_at).toLocaleString()}
+                  {registration.registration_status}
                 </span>
               </div>
 
-              <strong>
-                {money(registration.amount_paise)}
-              </strong>
-            </div>
+              <div className="admin-attendee-list">
+                {(registration.attendees || []).map((person, index) => (
+                  <div key={person.id || index}>
+                    <strong>{person.full_name}</strong>
 
-            <div className="admin-registration-meta">
-              <span>
-                {registration.participant_count} participant(s)
-              </span>
+                    <span>
+                      {person.phone || 'No phone'}
+                      {' · '}
+                      {person.email || 'No email'}
+                    </span>
+                  </div>
+                ))}
+              </div>
 
-              <span
-                className={`admin-status ${registration.payment_status}`}
-              >
-                {registration.payment_status}
-              </span>
+              {/* INDIVIDUAL QR TICKETS */}
 
-              <span>
-                {registration.registration_status}
-              </span>
-            </div>
+              {registration.payment_status === 'paid' &&
+                registration.registration_status === 'confirmed' && (
+                  <div className="admin-ticket-section">
+                    <button
+                      type="button"
+                      className="admin-primary"
+                      onClick={() => generateTickets(registration)}
+                      disabled={generatingTicketId !== null}
+                    >
+                      {generatingTicketId === registration.id
+                        ? 'Generating QR tickets...'
+                        : ticketData[registration.id]
+                          ? 'Regenerate / Refresh Tickets'
+                          : 'Generate Individual Tickets'}
+                    </button>
 
-            <div className="admin-attendee-list">
-              {(registration.attendees || []).map((person, index) => (
-                <div key={person.id || index}>
-                  <strong>{person.full_name}</strong>
+                    {ticketData[registration.id] && (
+                      <div className="admin-ticket-list">
+                        {ticketData[registration.id].map(ticket => (
+                          <div
+                            className="admin-ticket-item"
+                            key={ticket.attendeeId}
+                          >
+                            <div>
+                              <strong>{ticket.fullName}</strong>
 
-                  <span>
-                    {person.phone || 'No phone'}
-                    {' · '}
-                    {person.email || 'No email'}
-                  </span>
-                </div>
-              ))}
-            </div>
+                              <span>{ticket.ticketCode}</span>
 
-            {/* INDIVIDUAL QR TICKETS */}
+                              <img
+                                src={ticket.qrDataUrl}
+                                alt={`QR code for ${ticket.fullName}`}
+                                className="admin-ticket-qr"
+                              />
+                            </div>
 
-            {registration.payment_status === 'paid' &&
-              registration.registration_status === 'confirmed' && (
-                <div className="admin-ticket-section">
+                            <button
+                              type="button"
+                              className="admin-secondary"
+                              onClick={() => printTicket(registration, ticket)}
+                            >
+                              Download / Print Ticket
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+              {/* EDIT PENDING REGISTRATIONS */}
+
+              {registration.payment_status === 'pending' &&
+                registration.registration_status === 'pending' && (
                   <button
                     type="button"
-                    className="admin-primary"
-                    onClick={() => generateTickets(registration)}
-                    disabled={generatingTicketId !== null}
+                    className="admin-secondary"
+                    onClick={() => startEdit(registration)}
                   >
-                    {generatingTicketId === registration.id
-                      ? 'Generating QR tickets...'
-                      : ticketData[registration.id]
-                        ? 'Regenerate / Refresh Tickets'
-                        : 'Generate Individual Tickets'}
+                    Edit Participants
                   </button>
+                )}
 
-                  {ticketData[registration.id] && (
-                    <div className="admin-ticket-list">
-                      {ticketData[registration.id].map(ticket => (
-                        <div
-                          className="admin-ticket-item"
-                          key={ticket.attendeeId}
-                        >
-                          <div>
-                            <strong>{ticket.fullName}</strong>
+              {/* EDIT PARTICIPANTS */}
 
-                            <span>{ticket.ticketCode}</span>
+              {editingId === registration.id && (
+                <div className="admin-editor">
+                  <h3>Edit unpaid registration</h3>
 
-                            <img
-                              src={ticket.qrDataUrl}
-                              alt={`QR code for ${ticket.fullName}`}
-                              className="admin-ticket-qr"
-                            />
-                          </div>
+                  {editAttendees.map((person, index) => (
+                    <div
+                      className="admin-person-editor"
+                      key={index}
+                    >
+                      <label>
+                        Full name
 
-                          <button
-                            type="button"
-                            className="admin-secondary"
-                            onClick={() => printTicket(registration, ticket)}
-                          >
-                            Download / Print Ticket
-                          </button>
-                        </div>
-                      ))}
+                        <input
+                          value={person.full_name}
+                          onChange={e =>
+                            updatePerson(index, 'full_name', e.target.value)
+                          }
+                        />
+                      </label>
+
+                      <label>
+                        Phone
+
+                        <input
+                          value={person.phone}
+                          onChange={e =>
+                            updatePerson(index, 'phone', e.target.value)
+                          }
+                        />
+                      </label>
+
+                      <label>
+                        Email
+
+                        <input
+                          type="email"
+                          value={person.email}
+                          onChange={e =>
+                            updatePerson(index, 'email', e.target.value)
+                          }
+                        />
+                      </label>
+
+                      <label>
+                        Age
+
+                        <input
+                          type="number"
+                          min="1"
+                          max="120"
+                          value={person.age ?? ''}
+                          onChange={e =>
+                            updatePerson(index, 'age', e.target.value)
+                          }
+                        />
+                      </label>
+
+                      <button
+                        type="button"
+                        className="admin-remove"
+                        disabled={editAttendees.length <= 1}
+                        onClick={() => removePerson(index)}
+                      >
+                        Remove participant
+                      </button>
                     </div>
-                  )}
-                </div>
-              )}
+                  ))}
 
-            {/* EDIT PENDING REGISTRATIONS */}
+                  <p className="admin-total">
+                    New total:{' '}
+                    {money(editAttendees.length * Number(price || 0) * 100)}
+                  </p>
 
-            {registration.payment_status === 'pending' &&
-              registration.registration_status === 'pending' && (
-                <button
-                  type="button"
-                  className="admin-secondary"
-                  onClick={() => startEdit(registration)}
-                >
-                  Edit Participants
-                </button>
-              )}
-
-            {/* EDIT PARTICIPANTS */}
-
-            {editingId === registration.id && (
-              <div className="admin-editor">
-                <h3>Edit unpaid registration</h3>
-
-                {editAttendees.map((person, index) => (
-                  <div
-                    className="admin-person-editor"
-                    key={index}
-                  >
-                    <label>
-                      Full name
-
-                      <input
-                        value={person.full_name}
-                        onChange={e =>
-                          updatePerson(index, 'full_name', e.target.value)
-                        }
-                      />
-                    </label>
-
-                    <label>
-                      Phone
-
-                      <input
-                        value={person.phone}
-                        onChange={e =>
-                          updatePerson(index, 'phone', e.target.value)
-                        }
-                      />
-                    </label>
-
-                    <label>
-                      Email
-
-                      <input
-                        type="email"
-                        value={person.email}
-                        onChange={e =>
-                          updatePerson(index, 'email', e.target.value)
-                        }
-                      />
-                    </label>
-
-                    <label>
-                      Age
-
-                      <input
-                        type="number"
-                        min="1"
-                        max="120"
-                        value={person.age ?? ''}
-                        onChange={e =>
-                          updatePerson(index, 'age', e.target.value)
-                        }
-                      />
-                    </label>
+                  <div className="admin-editor-actions">
+                    <button
+                      type="button"
+                      className="admin-secondary"
+                      disabled={editAttendees.length >= 4}
+                      onClick={addPerson}
+                    >
+                      Add participant
+                    </button>
 
                     <button
                       type="button"
-                      className="admin-remove"
-                      disabled={editAttendees.length <= 1}
-                      onClick={() => removePerson(index)}
+                      className="admin-primary"
+                      disabled={busy}
+                      onClick={saveAttendees}
                     >
-                      Remove participant
+                      {busy ? 'Saving...' : 'Save changes'}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="admin-secondary"
+                      onClick={cancelEdit}
+                    >
+                      Cancel
                     </button>
                   </div>
-                ))}
-
-                <p className="admin-total">
-                  New total:{' '}
-                  {money(editAttendees.length * Number(price || 0) * 100)}
-                </p>
-
-                <div className="admin-editor-actions">
-                  <button
-                    type="button"
-                    className="admin-secondary"
-                    disabled={editAttendees.length >= 4}
-                    onClick={addPerson}
-                  >
-                    Add participant
-                  </button>
-
-                  <button
-                    type="button"
-                    className="admin-primary"
-                    disabled={busy}
-                    onClick={saveAttendees}
-                  >
-                    {busy ? 'Saving...' : 'Save changes'}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="admin-secondary"
-                    onClick={cancelEdit}
-                  >
-                    Cancel
-                  </button>
                 </div>
-              </div>
-            )}
-          </article>
-        ))}
-      </section>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
     </main>
   );
 }

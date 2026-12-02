@@ -465,141 +465,162 @@ const submitRegistration = async (e: FormEvent) => {
     }
 
     // STEP 4: Open Razorpay Checkout
-    const checkout = new window.Razorpay({
-      key: orderResult.keyId,
-      amount: orderResult.order.amount,
-      currency: orderResult.order.currency,
-      name: 'ELVORA',
-      description: 'Haldi & Ethnic Day',
-      order_id: orderResult.order.id,
+const checkout = new window.Razorpay({
+  key: orderResult.keyId,
+  amount: orderResult.order.amount,
+  currency: orderResult.order.currency,
+  name: 'ELVORA',
+  description: 'Haldi & Ethnic Day',
+  order_id: orderResult.order.id,
+  prefill: {
+  name: attendees[0]?.full_name || '',
+  contact: attendees[0]?.phone || '',
+  email: attendees[0]?.email || ''
+},
 
-      theme: {
-        color: '#e8b923'
-      },
+  theme: {
+    color: '#e8b923'
+  },
 
-      // STEP 5: Verify payment on backend
-      handler: async (paymentResponse) => {
-        setRegistrationLoading(true)
-        setRegistrationError('')
-        setRegistrationSuccess('Verifying your payment...')
+  // STEP 5: Verify payment on backend
+  handler: async (paymentResponse) => {
+    setRegistrationLoading(true)
+    setRegistrationError('')
+    setRegistrationSuccess('Verifying your payment...')
 
-        try {
-          const verifyResponse = await fetch(
-            `${API_BASE_URL}/api/payments/verify`,
-            {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify(paymentResponse)
-            }
-          )
-
-          const verifyResult = await verifyResponse.json()
-
-          if (!verifyResponse.ok || !verifyResult.success) {
-            throw new Error(
-              verifyResult.message || 'Payment verification failed.'
-            )
-          }
-
-          if (!Array.isArray(verifyResult.tickets) || verifyResult.tickets.length === 0) {
-            throw new Error(
-              'Payment is verified, but E-Pass generation is pending. Please contact ELVORA with booking ID ' + registration.code
-            )
-          }
-
-          const readyTickets: CustomerTicket[] = verifyResult.tickets.map((ticket: Omit<CustomerTicket, 'registrationCode' | 'eventName'>) => ({
-            ...ticket,
-            registrationCode: registration.code,
-            eventName: EVENT.name
-          }))
-
-          setCustomerTickets(readyTickets)
-          setRegistrationSuccess(
-            `Payment successful! Your booking ID is ${registration.code}. Your individual E-Passes are ready below.`
-          )
-          setRegistrationError('')
-          console.log('Verified payment:', verifyResult.payment)
-
-        } catch (error) {
-          setRegistrationError(
-            error instanceof Error
-              ? error.message
-              : 'Payment verification failed.'
-          )
-
-          setRegistrationSuccess('')
-        } finally {
-          setRegistrationLoading(false)
+    try {
+      const verifyResponse = await fetch(
+        `${API_BASE_URL}/api/payments/verify`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(paymentResponse)
         }
-      },
+      )
 
-      modal: {
-        ondismiss: () => {
-          setRegistrationError(
-            'Payment was not completed. Your registration is saved as pending.'
-          )
-          setRegistrationLoading(false)
-        }
+      const verifyResult = await verifyResponse.json()
+
+      if (!verifyResponse.ok || !verifyResult.success) {
+        throw new Error(
+          verifyResult.message || 'Payment verification failed.'
+        )
       }
-    })
 
-    setRegistrationSuccess(
-      `Registration saved! Booking ID: ${registration.code}. Complete your payment below.`
-    )
+      if (!Array.isArray(verifyResult.tickets) || verifyResult.tickets.length === 0) {
+        throw new Error(
+          'Payment is verified, but E-Pass generation is pending. Please contact ELVORA with booking ID ' + registration.code
+        )
+      }
 
-    setRegistrationLoading(false)
-    checkout.open()
+      const readyTickets: CustomerTicket[] = verifyResult.tickets.map((ticket: Omit<CustomerTicket, 'registrationCode' | 'eventName'>) => ({
+        ...ticket,
+        registrationCode: registration.code,
+        eventName: EVENT.name
+      }))
 
-  } catch (error) {
-    setRegistrationError(
-      error instanceof Error
-        ? error.message
-        : 'Something went wrong. Please try again.'
-    )
+      setCustomerTickets(readyTickets)
+      setRegistrationSuccess(
+        `Payment successful! Your booking ID is ${registration.code}. Your individual E-Passes are ready below.`
+      )
+      setRegistrationError('')
+      console.log('Verified payment:', verifyResult.payment)
 
-    setRegistrationSuccess('')
-    setRegistrationLoading(false)
+    } catch (error) {
+      setRegistrationError(
+        error instanceof Error
+          ? error.message
+          : 'Payment verification failed.'
+      )
+
+      setRegistrationSuccess('')
+    } finally {
+      setRegistrationLoading(false)
+    }
+  },
+
+  modal: {
+    ondismiss: () => {
+      setRegistrationError(
+        'Payment was not completed. Your registration is saved as pending.'
+      )
+      setRegistrationLoading(false)
+    }
   }
+})
+
+// STEP 6: Handle Razorpay payment failures
+checkout.on('payment.failed', (response: any) => {
+  console.error('Razorpay payment failed:', response.error)
+
+  setRegistrationError(
+    `Payment Failed: ${
+      response.error?.description ||
+      'Your payment could not be completed.'
+    } Please try again.`
+  )
+
+  setRegistrationSuccess('')
+  setCustomerTickets([])
+  setRegistrationLoading(false)
+})
+
+setRegistrationSuccess(
+  `Registration saved! Booking ID: ${registration.code}. Complete your payment below.`
+)
+
+setRegistrationLoading(false)
+checkout.open()
+
+} catch (error) {
+  setRegistrationError(
+    error instanceof Error
+      ? error.message
+      : 'Something went wrong. Please try again.'
+  )
+
+  setRegistrationSuccess('')
+  setRegistrationLoading(false)
+}
 }
 
 
-  return (
-    <div className="site-shell">
-        <header className="nav">
-        <a className="brand" href="#top" aria-label="Elvora home">
-          <span className="brand-mark">E</span>
-          <span>ELVORA<small>Celebrate the light</small></span>
-        </a>
+return (
+  <div className="site-shell">
+    <header className="nav">
+      <a className="brand" href="#top" aria-label="Elvora home">
+        <span className="brand-mark">E</span>
+        <span>ELVORA<small>Celebrate the light</small></span>
+      </a>
 
-        <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
-          {navItems.map((item) => (
-            <a
-              key={item.label}
-              href={item.target}
-              onClick={() => setMenuOpen(false)}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
+      <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
+        {navItems.map((item) => (
+          <a
+            key={item.label}
+            href={item.target}
+            onClick={() => setMenuOpen(false)}
+          >
+            {item.label}
+          </a>
+        ))}
+      </nav>
 
-        <a className="nav-ticket" href="#tickets">
-          <Icon name="ticket" />
-          Get tickets
-        </a>
+      <a className="nav-ticket" href="#tickets">
+        <Icon name="ticket" />
+        Get tickets
+      </a>
 
-        <button
-          className="menu-button"
-          onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="Toggle navigation"
-        >
-          <Icon name={menuOpen ? 'close' : 'menu'} />
-        </button>
-      </header>
+      <button
+        className="menu-button"
+        onClick={() => setMenuOpen(!menuOpen)}
+        aria-label="Toggle navigation"
+      >
+        <Icon name={menuOpen ? 'close' : 'menu'} />
+      </button>
+    </header>
 
-      <main id="top">
+    <main id="top">
 
         {/* ---------------- HERO ---------------- */}
 
