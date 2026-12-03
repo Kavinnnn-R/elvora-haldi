@@ -61,7 +61,7 @@ const COOKIE_NAME = 'elvora_admin';
 
 const cookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
+  secure: true,
   sameSite: 'none',
   path: '/',
   maxAge: 8 * 60 * 60 * 1000
@@ -696,12 +696,11 @@ app.get('/api/admin/session', requireAdmin, (req, res) => {
 
 app.post('/api/admin/logout', requireAdmin, (req, res) => {
   res.clearCookie(COOKIE_NAME, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'none',
-    path: '/'
-  });
-
+  httpOnly: true,
+  secure: true,
+  sameSite: 'none',
+  path: '/'
+});
   res.json({ success: true });
 });
 
