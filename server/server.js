@@ -698,7 +698,7 @@ app.post('/api/admin/logout', requireAdmin, (req, res) => {
   res.clearCookie(COOKIE_NAME, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    sameSite: 'none',
     path: '/'
   });
 
