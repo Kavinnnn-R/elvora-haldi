@@ -3,7 +3,7 @@ import './admin.css';
 
 // Set VITE_API_URL when your backend is hosted on a different domain.
 // Empty string uses the same domain as the frontend.
-const API = "http://localhost:5000"
+const API = import.meta.env.VITE_API_URL || "https://elvora-haldi-production.up.railway.app";
 
 type Attendee = {
   id?: string;
