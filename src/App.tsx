@@ -416,7 +416,7 @@ const submitRegistration = async (e: FormEvent) => {
   try {
     // STEP 1: Save registration in Supabase through backend
     const registrationResponse = await fetch(
-      `${API_BASE_URL}/api/registrations`,
+      `${API}/api/registrations`,
       {
         method: 'POST',
         headers: {
@@ -437,7 +437,7 @@ const submitRegistration = async (e: FormEvent) => {
     const registration = registrationResult.registration
         // STEP 2: Create Razorpay order through backend
     const orderResponse = await fetch(
-      `${API_BASE_URL}/api/payments/create-order`,
+      `${API}/api/payments/create-order`,
       {
         method: 'POST',
         headers: {
@@ -490,7 +490,7 @@ const checkout = new window.Razorpay({
 
     try {
       const verifyResponse = await fetch(
-        `${API_BASE_URL}/api/payments/verify`,
+        `${API}/api/payments/verify`,
         {
           method: 'POST',
           headers: {
